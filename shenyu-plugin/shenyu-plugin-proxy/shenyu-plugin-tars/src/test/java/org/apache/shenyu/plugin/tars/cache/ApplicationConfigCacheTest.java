@@ -23,6 +23,7 @@ import org.apache.shenyu.common.concurrent.ShenyuThreadFactory;
 import org.apache.shenyu.common.constant.Constants;
 import org.apache.shenyu.common.dto.MetaData;
 import org.apache.shenyu.common.dto.SelectorData;
+import org.apache.shenyu.plugin.tars.handler.TarsMetaDataHandler;
 import org.apache.shenyu.plugin.tars.handler.TarsPluginDataHandler;
 import org.apache.shenyu.common.enums.RpcTypeEnum;
 import org.apache.shenyu.common.dto.convert.selector.TarsUpstream;
@@ -224,6 +225,53 @@ public final class ApplicationConfigCacheTest {
             assertEquals(1, current.getTarsInvokePrxList().size());
         } finally {
             classes.remove(path);
+            ReflectionTestUtils.setField(applicationConfigCacheUnderTest, "communicator", original);
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void testFailedMetadataUpdateRetriesWithPublishedProxies() throws Exception {
+        final String context = "/metadata-retry";
+        final String path = context + "/service";
+        final String upstream = "192.0.2.1:1080";
+        final MetaData initial = new MetaData();
+        initial.setPath(path);
+        initial.setServiceName("original");
+        final MetaData updated = new MetaData();
+        updated.setPath(path);
+        updated.setServiceName("replacement");
+        final TarsMetaDataHandler handler = new TarsMetaDataHandler();
+        final Map<String, List<MetaData>> contexts = (Map<String, List<MetaData>>) getField("ctxPathCache");
+        final Map<String, Class<?>> classes = (Map<String, Class<?>>) getField("prxClassCache");
+        final Map<String, List<TarsUpstream>> upstreams = (Map<String, List<TarsUpstream>>) getField("refreshUpstreamCache");
+        final Communicator original = (Communicator) getField("communicator");
+        final Communicator communicator = mock(Communicator.class);
+        contexts.put(context, List.of(initial));
+        classes.put(path, Object.class);
+        upstreams.put(context, List.of(TarsUpstream.builder().upstreamUrl(upstream).build()));
+        applicationConfigCacheUnderTest.get(path).setMethod(Object.class.getMethod("toString"));
+        ReflectionTestUtils.setField(applicationConfigCacheUnderTest, "communicator", communicator);
+        try {
+            final Object replacementProxy = new Object();
+            when(communicator.stringToProxy(Object.class, PrxInfoUtil.getObjectName(upstream, initial.getServiceName()))).thenReturn(new Object());
+            when(communicator.stringToProxy(Object.class, PrxInfoUtil.getObjectName(upstream, updated.getServiceName())))
+                    .thenThrow(new IllegalStateException("proxy unavailable"))
+                    .thenReturn(replacementProxy);
+            handler.handle(initial);
+            final TarsInvokePrxList previous = applicationConfigCacheUnderTest.get(path);
+
+            handler.handle(updated);
+            assertSame(previous, applicationConfigCacheUnderTest.get(path));
+            handler.handle(updated);
+            final TarsInvokePrxList refreshed = applicationConfigCacheUnderTest.get(path);
+            assertNotSame(previous, refreshed);
+            assertSame(replacementProxy, refreshed.getTarsInvokePrxList().get(0).getInvokePrx());
+            handler.handle(updated);
+            assertSame(refreshed, applicationConfigCacheUnderTest.get(path));
+        } finally {
+            handler.remove(updated);
+            applicationConfigCacheUnderTest.invalidate(context);
             ReflectionTestUtils.setField(applicationConfigCacheUnderTest, "communicator", original);
         }
     }

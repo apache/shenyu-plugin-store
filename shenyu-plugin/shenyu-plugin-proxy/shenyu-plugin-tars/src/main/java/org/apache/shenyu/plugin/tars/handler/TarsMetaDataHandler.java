@@ -18,17 +18,12 @@
 package org.apache.shenyu.plugin.tars.handler;
 
 import com.google.common.collect.Maps;
-import org.apache.commons.collections4.CollectionUtils;
 import org.apache.shenyu.common.dto.MetaData;
 import org.apache.shenyu.common.enums.RpcTypeEnum;
 import org.apache.shenyu.plugin.base.handler.MetaDataHandler;
 import org.apache.shenyu.plugin.tars.cache.ApplicationConfigCache;
-import org.apache.shenyu.plugin.tars.proxy.TarsInvokePrx;
 
-import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.ConcurrentMap;
-import java.util.stream.Collectors;
 
 /**
  * The tars metadata handler.
@@ -40,30 +35,22 @@ public class TarsMetaDataHandler implements MetaDataHandler {
     @Override
     public void handle(final MetaData metaData) {
         metaData.updateContextPath();
-        MetaData metaExist = META_DATA.get(metaData.getPath());
-        List<TarsInvokePrx> prxList = ApplicationConfigCache.getInstance()
-                .get(metaData.getPath()).getTarsInvokePrxList();
-        boolean exist = prxList.stream().anyMatch(tarsInvokePrx -> tarsInvokePrx.getHost().equals(metaData.getAppName()));
-        if (!exist) {
-            ApplicationConfigCache.getInstance().initPrx(metaData);
-        }
-        if (Objects.isNull(metaExist)) {
-            META_DATA.put(metaData.getPath(), metaData);
-        }
+        final ApplicationConfigCache cache = ApplicationConfigCache.getInstance();
+        META_DATA.compute(metaData.getPath(), (path, published) -> {
+            if (metaData.equals(published) && !cache.get(path).getTarsInvokePrxList().isEmpty()) {
+                return published;
+            }
+            return cache.tryInitPrx(metaData) ? metaData : published;
+        });
     }
     
     @Override
     public void remove(final MetaData metaData) {
         metaData.updateContextPath();
-        List<TarsInvokePrx> prxList = ApplicationConfigCache.getInstance()
-                .get(metaData.getPath()).getTarsInvokePrxList();
-        List<TarsInvokePrx> removePrxList = prxList.stream()
-                .filter(tarsInvokePrx -> tarsInvokePrx.getHost().equals(metaData.getAppName()))
-                .collect(Collectors.toList());
-        prxList.removeAll(removePrxList);
-        if (CollectionUtils.isEmpty(prxList)) {
-            META_DATA.remove(metaData.getPath());
-        }
+        META_DATA.compute(metaData.getPath(), (path, published) -> {
+            ApplicationConfigCache.getInstance().get(path).getTarsInvokePrxList().clear();
+            return null;
+        });
     }
     
     @Override
