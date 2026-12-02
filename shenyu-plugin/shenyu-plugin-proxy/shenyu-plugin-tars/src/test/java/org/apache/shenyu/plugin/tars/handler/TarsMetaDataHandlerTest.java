@@ -65,9 +65,10 @@ public class TarsMetaDataHandlerTest {
         try (MockedStatic<ApplicationConfigCache> singleton = mockStatic(ApplicationConfigCache.class)) {
             singleton.when(ApplicationConfigCache::getInstance).thenReturn(cache);
             when(cache.get(metaData.getPath())).thenReturn(proxies);
+            when(cache.tryInitPrx(metaData)).thenReturn(true);
             tarsMetaDataHandler.handle(metaData);
             tarsMetaDataHandler.handle(metaData);
-            verify(cache).initPrx(metaData);
+            verify(cache).tryInitPrx(metaData);
             tarsMetaDataHandler.remove(metaData);
             assertTrue(proxies.getTarsInvokePrxList().isEmpty());
         }
@@ -92,12 +93,14 @@ public class TarsMetaDataHandlerTest {
         try (MockedStatic<ApplicationConfigCache> singleton = mockStatic(ApplicationConfigCache.class)) {
             singleton.when(ApplicationConfigCache::getInstance).thenReturn(cache);
             when(cache.get(path)).thenReturn(proxies);
+            when(cache.tryInitPrx(initial)).thenReturn(true);
+            when(cache.tryInitPrx(updated)).thenReturn(true);
             try {
                 tarsMetaDataHandler.handle(initial);
                 tarsMetaDataHandler.handle(updated);
                 tarsMetaDataHandler.handle(replay);
-                verify(cache).initPrx(initial);
-                verify(cache).initPrx(updated);
+                verify(cache).tryInitPrx(initial);
+                verify(cache).tryInitPrx(updated);
             } finally {
                 tarsMetaDataHandler.remove(replay);
             }
@@ -111,9 +114,10 @@ public class TarsMetaDataHandlerTest {
         try (MockedStatic<ApplicationConfigCache> singleton = mockStatic(ApplicationConfigCache.class)) {
             singleton.when(ApplicationConfigCache::getInstance).thenReturn(cache);
             when(cache.get(metaData.getPath())).thenReturn(new TarsInvokePrxList());
+            when(cache.tryInitPrx(metaData)).thenReturn(true);
             tarsMetaDataHandler.handle(metaData);
             tarsMetaDataHandler.handle(metaData);
-            verify(cache, times(2)).initPrx(metaData);
+            verify(cache, times(2)).tryInitPrx(metaData);
             tarsMetaDataHandler.remove(metaData);
         }
     }
