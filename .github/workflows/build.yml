@@ -30,6 +30,9 @@ jobs:
     name: Verify (JDK 17)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    # Apollo needs the newer registry factory in its own core build.
+    env:
+      APOLLO_PROJECT_EXCLUSIONS: '!:shenyu-extension-apollo,!:shenyu-admin-listener-apollo,!:shenyu-sync-data-apollo,!:shenyu-registry-apollo,!:shenyu-spring-boot-starter-sync-data-apollo'
     steps:
     - name: Check out source
       uses: actions/checkout@v7
@@ -61,9 +64,9 @@ jobs:
         "${CORE_API_DIR}/mvnw" -B -ntp -f "${CORE_API_DIR}/pom.xml" -pl shenyu-spring-boot-starter/shenyu-spring-boot-starter-plugin/shenyu-spring-boot-starter-plugin-jwt -am install -DskipTests -Dmaven.javadoc.skip=true -Drat.skip=true -Djacoco.skip=true -DskipRemoteResources=true
         bash script/plugin-store/prepare-core-artifacts.sh "${CORE_API_DIR}"
     - name: Build, test, check style, and verify licenses
-      run: mvn -B -ntp clean verify -Dapi.version=1.44
+      run: mvn -B -ntp -pl "$APOLLO_PROJECT_EXCLUSIONS" clean verify -Dapi.version=1.44
     - name: Compile preserved original test and example assets
-      run: mvn -B -ntp -Pintegration-tests,e2e,examples test-compile -DskipTests -Dapi.version=1.44
+      run: mvn -B -ntp -Pintegration-tests,e2e,examples -pl "$APOLLO_PROJECT_EXCLUSIONS" test-compile -DskipTests -Dapi.version=1.44
     - name: Verify store-owned SQL installation
       run: |
         for plugin in motan sofa tars hystrix logging-aliyun-sls logging-clickhouse casdoor logging-tencent-cls logging-huawei-lts logging-pulsar logging-rabbitmq; do
@@ -112,3 +115,29 @@ jobs:
         SHENYU_CORE_SOURCE: "${{ runner.temp }}/shenyu-core-api"
       run: bash script/plugin-store/run-broker-original-suites.sh logging-rabbitmq
         all
+
+  verify-apollo:
+    name: Verify external Apollo stack (JDK 17)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+    - name: Check out source
+      uses: actions/checkout@v7
+    - name: Set up JDK 17
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: '17'
+    - name: Prepare Apollo-compatible ShenYu core API artifacts
+      shell: bash
+      run: |
+        CORE_API_DIR="${RUNNER_TEMP}/shenyu-core-apollo"
+        git init "${CORE_API_DIR}"
+        git -C "${CORE_API_DIR}" remote add origin https://github.com/apache/shenyu.git
+        git -C "${CORE_API_DIR}" fetch --depth 1 origin 971354fef10260e46e09ed951e0bff4d9b5e4040
+        git -C "${CORE_API_DIR}" checkout --detach FETCH_HEAD
+        "${CORE_API_DIR}/mvnw" -B -ntp -f "${CORE_API_DIR}/pom.xml" -pl shenyu-admin-listener/shenyu-admin-listener-api,shenyu-sync-data-center/shenyu-sync-data-api,shenyu-registry/shenyu-registry-core -am install -DskipTests -Dmaven.javadoc.skip=true -Drat.skip=true -Djacoco.skip=true -DskipRemoteResources=true
+    - name: Verify the complete external Apollo stack
+      run: |
+        mvn -B -ntp -pl shenyu-extension/shenyu-extension-apollo/shenyu-admin-listener-apollo,shenyu-extension/shenyu-extension-apollo/shenyu-sync-data-apollo,shenyu-extension/shenyu-extension-apollo/shenyu-registry-apollo,shenyu-extension/shenyu-extension-apollo/shenyu-spring-boot-starter-sync-data-apollo -am clean verify -Dapi.version=1.44
+        python3 script/plugin-store/check-apollo-packaging.py
