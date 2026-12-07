@@ -39,6 +39,19 @@ jobs:
         distribution: temurin
         java-version: '17'
         cache: maven
+    - name: Verify LEGACY plugin contracts against their core revision
+      shell: bash
+      run: |
+        LEGACY_CORE_DIR="${RUNNER_TEMP}/shenyu-legacy-contract-core"
+        LEGACY_MAVEN_REPO="${RUNNER_TEMP}/shenyu-legacy-contract-maven"
+        git init "${LEGACY_CORE_DIR}"
+        git -C "${LEGACY_CORE_DIR}" remote add origin https://github.com/apache/shenyu.git
+        git -C "${LEGACY_CORE_DIR}" fetch --depth 1 origin b46bf15c3a243e926994cb32c3f0a23eadc41adf
+        git -C "${LEGACY_CORE_DIR}" checkout --detach FETCH_HEAD
+        "${LEGACY_CORE_DIR}/mvnw" -B -ntp -f "${LEGACY_CORE_DIR}/pom.xml" -pl shenyu-web -am install \
+          -Dmaven.repo.local="${LEGACY_MAVEN_REPO}" -DskipTests -Dmaven.javadoc.skip=true -Djacoco.skip=true -DskipRemoteResources=true
+        mvn -B -ntp -pl shenyu-plugin/shenyu-plugin-store-test-support -am clean verify \
+          -Dmaven.repo.local="${LEGACY_MAVEN_REPO}" -Dlegacy-contract-tests -Djacoco.skip=true
     - name: Prepare ShenYu core API artifacts
       shell: bash
       run: |
