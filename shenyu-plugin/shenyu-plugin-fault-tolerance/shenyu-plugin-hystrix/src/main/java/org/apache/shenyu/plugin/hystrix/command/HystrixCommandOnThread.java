@@ -77,7 +77,7 @@ public class HystrixCommandOnThread extends HystrixCommand<Mono<Void>> implement
 
     @Override
     public Observable<Void> fetchObservable() {
-        return RxReactiveStreams.toObservable(this.execute());
+        return this.toObservable().flatMap(RxReactiveStreams::toObservable);
     }
 
     @Override
