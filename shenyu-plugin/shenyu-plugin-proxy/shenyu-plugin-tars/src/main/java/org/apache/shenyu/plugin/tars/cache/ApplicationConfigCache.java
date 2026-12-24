@@ -186,19 +186,32 @@ public final class ApplicationConfigCache {
      * @param metaData metaData
      */
     public void initPrx(final MetaData metaData) {
+        tryInitPrx(metaData);
+    }
+
+    /**
+     * Load metadata and try to publish a proxy snapshot for its path.
+     *
+     * @param metaData metadata to initialize
+     * @return whether a proxy snapshot was published
+     */
+    public boolean tryInitPrx(final MetaData metaData) {
         LOCK.lock();
         try {
             if (Objects.isNull(prxClassCache.get(metaData.getPath()))) {
                 lockedLoadMetaData(metaData);
             }
-            if (Objects.nonNull(metaData.getContextPath()) && Objects.nonNull(refreshUpstreamCache.get(metaData.getContextPath()))) {
-                refreshTarsInvokePrxList(metaData, refreshUpstreamCache.get(metaData.getContextPath()));
+            final List<TarsUpstream> upstreams = Objects.isNull(metaData.getContextPath()) ? null : refreshUpstreamCache.get(metaData.getContextPath());
+            if (Objects.nonNull(upstreams)) {
+                refreshTarsInvokePrxList(metaData, upstreams);
+                return true;
             }
         } catch (Exception e) {
             LOG.error("ShenyuTarsPluginInitializeException: init tars ref ex:{}", e.getMessage());
         } finally {
             LOCK.unlock();
         }
+        return false;
     }
 
     /**
