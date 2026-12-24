@@ -27,6 +27,7 @@ import org.apache.shenyu.common.enums.OperatorEnum;
 import org.apache.shenyu.common.enums.ParamTypeEnum;
 import org.apache.shenyu.common.enums.RpcTypeEnum;
 import org.apache.shenyu.common.enums.SelectorTypeEnum;
+import org.apache.shenyu.common.utils.GsonUtils;
 import org.apache.shenyu.plugin.api.ShenyuPlugin;
 import org.apache.shenyu.plugin.api.context.ShenyuContext;
 import org.apache.shenyu.plugin.base.cache.BaseDataCache;
@@ -107,19 +108,18 @@ public final class GatewayFixtures {
      * @return cached rule data
      */
     public static RuleData cacheRule(final String pluginName, final String selectorId, final String handle) {
-        RuleData ruleData = RuleData.builder()
-                .id(id("rule"))
-                .pluginName(pluginName)
-                .selectorId(selectorId)
-                .name(pluginName + "-rule")
-                .enabled(true)
-                .loged(true)
-                .sort(1)
-                .matchMode(MatchModeEnum.AND.getCode())
-                .matchRestful(false)
-                .handle(handle)
-                .conditionDataList(Collections.singletonList(uriCondition("/**")))
-                .build();
+        // Both RuleData versions accept the original wire name, even after the builder method was renamed.
+        RuleData ruleData = GsonUtils.getInstance().fromJson("{\"loged\":true}", RuleData.class);
+        ruleData.setId(id("rule"));
+        ruleData.setPluginName(pluginName);
+        ruleData.setSelectorId(selectorId);
+        ruleData.setName(pluginName + "-rule");
+        ruleData.setEnabled(true);
+        ruleData.setSort(1);
+        ruleData.setMatchMode(MatchModeEnum.AND.getCode());
+        ruleData.setMatchRestful(false);
+        ruleData.setHandle(handle);
+        ruleData.setConditionDataList(Collections.singletonList(uriCondition("/**")));
         BaseDataCache.getInstance().cacheRuleData(ruleData);
         return ruleData;
     }
