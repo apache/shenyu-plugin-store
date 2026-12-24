@@ -61,9 +61,9 @@ jobs:
         "${CORE_API_DIR}/mvnw" -B -ntp -f "${CORE_API_DIR}/pom.xml" -pl shenyu-spring-boot-starter/shenyu-spring-boot-starter-plugin/shenyu-spring-boot-starter-plugin-jwt -am install -DskipTests -Dmaven.javadoc.skip=true -Drat.skip=true -Djacoco.skip=true -DskipRemoteResources=true
         bash script/plugin-store/prepare-core-artifacts.sh "${CORE_API_DIR}"
     - name: Build, test, check style, and verify licenses
-      run: mvn -B -ntp clean verify -Dapi.version=1.44
+      run: mvn -B -ntp clean verify -Dapi.version=1.44 -Dskip-etcd-extension
     - name: Compile preserved original test and example assets
-      run: mvn -B -ntp -Pintegration-tests,e2e,examples test-compile -DskipTests -Dapi.version=1.44
+      run: mvn -B -ntp -Pintegration-tests,e2e,examples test-compile -DskipTests -Dapi.version=1.44 -Dskip-etcd-extension
     - name: Verify store-owned SQL installation
       run: |
         for plugin in motan sofa tars hystrix logging-aliyun-sls logging-clickhouse casdoor logging-tencent-cls logging-huawei-lts logging-pulsar logging-rabbitmq; do
@@ -112,3 +112,29 @@ jobs:
         SHENYU_CORE_SOURCE: "${{ runner.temp }}/shenyu-core-api"
       run: bash script/plugin-store/run-broker-original-suites.sh logging-rabbitmq
         all
+  verify-etcd:
+    name: Verify external etcd (JDK 17)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+    - name: Check out source
+      uses: actions/checkout@v7
+    - name: Set up JDK 17
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: '17'
+    - name: Verify external etcd with full Admin and gateway deployments
+      shell: bash
+      run: |
+        export SHENYU_CORE_SOURCE="${RUNNER_TEMP}/shenyu-etcd-core"
+        export MAVEN_OPTS="${MAVEN_OPTS:-} -Dmaven.repo.local=${RUNNER_TEMP}/shenyu-etcd-maven"
+        git init "${SHENYU_CORE_SOURCE}"
+        git -C "${SHENYU_CORE_SOURCE}" remote add origin https://github.com/apache/shenyu.git
+        git -C "${SHENYU_CORE_SOURCE}" fetch --depth 1 origin 5aa9517a8fb513c3afaa3606cfe8bfefb32fc5ad
+        git -C "${SHENYU_CORE_SOURCE}" checkout --detach FETCH_HEAD
+        "${SHENYU_CORE_SOURCE}/mvnw" -B -ntp -f "${SHENYU_CORE_SOURCE}/pom.xml" \
+          -pl shenyu-infra/shenyu-infra-common,shenyu-sync-data-center/shenyu-sync-data-api,shenyu-registry/shenyu-registry-core,shenyu-web,shenyu-admin-listener/shenyu-admin-listener-api,shenyu-plugin/shenyu-plugin-global,shenyu-plugin/shenyu-plugin-proxy/shenyu-plugin-divide,shenyu-plugin/shenyu-plugin-uri,shenyu-plugin/shenyu-plugin-httpclient,shenyu-plugin/shenyu-plugin-response \
+          -am install -DskipTests -Dmaven.javadoc.skip=true -Drat.skip=true -Djacoco.skip=true -DskipRemoteResources=true
+        bash script/plugin-store/build-etcd-runtime.sh
+        mvn -B -ntp -pl shenyu-extension/shenyu-extension-etcd/shenyu-spring-boot-starter-sync-data-etcd -am verify -Petcd-e2e -Dapi.version=1.44
