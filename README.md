@@ -270,3 +270,7 @@ All Users : [Known Users](https://shenyu.apache.org/community/user-registration)
 ### Apollo integration
 
 The [Apollo extension](shenyu-extension/shenyu-extension-apollo/README.md) builds its listener, sync adapter, registry and starter together. See [staged migration](docs/plugin-store-apollo.md) for the one-release deprecation and publication contract.
+
+### etcd integration
+
+The [etcd extension](shenyu-extension/shenyu-extension-etcd/README.md) owns its admin listener, sync adapter, registry provider, starter and shared client together.
