@@ -66,6 +66,8 @@ jobs:
       run: mvn -B -ntp clean verify -Dapi.version=1.44 -Dskip-etcd-extension
     - name: Compile preserved original test and example assets
       run: mvn -B -ntp -Pintegration-tests,e2e,examples test-compile -DskipTests -Dapi.version=1.44 -Dskip-etcd-extension
+    - name: Run TARS gateway E2E tests
+      run: mvn -B -ntp -Pe2e -pl :shenyu-e2e-case-tars -am test -Dapi.version=1.44 -Dskip-etcd-extension
     - name: Verify store-owned SQL installation
       run: |
         for plugin in motan sofa tars hystrix logging-aliyun-sls logging-clickhouse casdoor logging-tencent-cls logging-huawei-lts logging-pulsar logging-rabbitmq; do
