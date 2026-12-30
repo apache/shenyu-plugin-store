@@ -119,6 +119,7 @@ public class ApolloInstanceRegisterRepository implements ShenyuInstanceRegisterR
     @Override
     public List<InstanceEntity> selectInstances(final String selectKey) {
         final String watchKey = InstancePathConstants.buildInstanceParentPath(selectKey);
+        final String watchKeyPrefix = watchKey + "/";
 
         final Function<Map<String, String>, List<InstanceEntity>> getInstanceRegisterFun = childrenList ->
                 childrenList.values().stream().map(x -> {
@@ -134,7 +135,7 @@ public class ApolloInstanceRegisterRepository implements ShenyuInstanceRegisterR
         }
 
         configService.getPropertyNames().forEach(key -> {
-            if (key.startsWith(watchKey)) {
+            if (key.startsWith(watchKeyPrefix)) {
                 String itemValue = apolloClient.getItemValue(key);
                 childrenList.put(key, itemValue);
             }
@@ -142,7 +143,7 @@ public class ApolloInstanceRegisterRepository implements ShenyuInstanceRegisterR
         ConfigChangeListener configChangeListener = changeEvent -> {
             Set<String> keys = changeEvent.changedKeys();
             keys.forEach(key -> {
-                if (key.startsWith(watchKey)) {
+                if (key.startsWith(watchKeyPrefix)) {
                     switch (changeEvent.getChange(key).getChangeType()) {
                         case ADDED:
                         case MODIFIED:

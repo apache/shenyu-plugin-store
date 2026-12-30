@@ -31,7 +31,9 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.net.URI;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -96,6 +98,33 @@ public final class ApolloInstanceRegisterRepositoryTest {
         List<InstanceEntity> instances = repository.selectInstances("service");
         assertEquals(1, instances.size());
         assertEquals("127.0.0.1", instances.get(0).getHost());
+    }
+
+    @Test
+    public void testSiblingServicePrefixIsExcludedFromScanAndChanges() {
+        ApolloInstanceRegisterRepository prefixedRepository = new ApolloInstanceRegisterRepository();
+        Config config = mock(Config.class);
+        ApolloClient client = mock(ApolloClient.class);
+        ReflectionTestUtils.setField(prefixedRepository, "configService", config);
+        ReflectionTestUtils.setField(prefixedRepository, "apolloClient", client);
+        String serviceKey = InstancePathConstants.buildRealNode(InstancePathConstants.buildInstanceParentPath("service"), "instance");
+        String siblingKey = InstancePathConstants.buildRealNode(InstancePathConstants.buildInstanceParentPath("service-v2"), "instance");
+        String siblingValue = GsonUtils.getInstance().toJson(InstanceEntity.builder().appName("service-v2").host("127.0.0.9").port(9099).build());
+        when(config.getPropertyNames()).thenReturn(new LinkedHashSet<>(Arrays.asList(siblingKey, serviceKey)));
+        when(client.getItemValue(serviceKey)).thenReturn(originalValue);
+        when(client.getItemValue(siblingKey)).thenReturn(siblingValue);
+        List<InstanceEntity> initial = prefixedRepository.selectInstances("service");
+        assertEquals(1, initial.size());
+        assertEquals("127.0.0.1", initial.get(0).getHost());
+        ArgumentCaptor<ConfigChangeListener> captor = ArgumentCaptor.forClass(ConfigChangeListener.class);
+        verify(config).addChangeListener(captor.capture());
+        ConfigChange siblingChange = new ConfigChange("application", siblingKey, siblingValue,
+                instanceJson("127.0.0.8", 8088), PropertyChangeType.MODIFIED);
+        captor.getValue().onChange(new ConfigChangeEvent("application", Collections.singletonMap(siblingKey, siblingChange)));
+        List<InstanceEntity> refreshed = prefixedRepository.selectInstances("service");
+        assertEquals(1, refreshed.size());
+        assertEquals("127.0.0.1", refreshed.get(0).getHost());
+        assertEquals(8080, refreshed.get(0).getPort());
     }
 
     private void publishChange(final String key, final String oldValue, final String newValue, final PropertyChangeType type) {

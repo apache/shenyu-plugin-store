@@ -18,22 +18,28 @@ limitations under the License.
 
 ## Status and deprecation cycle
 
-Apollo is currently an optional, supported in-tree integration. Issue [#7599](https://github.com/apache/shenyu/issues/7599)
-proposes transferring its registry, data-sync, Admin listener and gateway starter to
-[plugin-store](https://github.com/apache/shenyu-plugin-store), extending [#7306](https://github.com/apache/shenyu/issues/7306).
-This guide is the advance deprecation notice: the in-tree modules remain available
-for the release carrying this notice. No removal release has been selected.
-The separate removal PR is a draft and must not be merged in that deprecation release.
+Apollo was an optional in-tree integration in the published deprecation release
+`2.7.2` (2026-11-06), which retains all four in-tree modules and this notice. Issue
+[#7599](https://github.com/apache/shenyu/issues/7599) proposes transferring its
+registry, data-sync, Admin listener and gateway starter to
+[plugin-store](https://github.com/apache/shenyu-plugin-store), extending
+[#7306](https://github.com/apache/shenyu/issues/7306).
 
-| Stage | Required action |
-| --- | --- |
-| Agreement | Obtain and link the dev-list decision approving Apollo externalization. |
-| Deprecation release | Ship this notice and migration guide in a core release while retaining all four in-tree modules. Record that released version publicly. |
-| Receiving parity | Build/test all four modules together in plugin-store, verify external SPI loading and unchanged sync/registry configuration. |
-| Publication | Announce compatible core/store versions, publish external artifacts before cutover, and reserve one publisher per Maven group/artifact/version. |
-| Later core release | After the deprecation release has shipped, merge the separate removal, update the release inventory, and announce the rollback window. |
+The paired removal PR [apache/shenyu#7628](https://github.com/apache/shenyu/pull/7628)
+merged on 2026-12-28 as `49a11bc` (core `2.7.3-SNAPSHOT`), so the four in-tree Apollo
+modules are no longer part of core `master`. That is a **source merge only**: no core
+release containing the removal has shipped yet, and the external store artifacts have
+not been published. Keep release and publication status separate from the source merge.
 
-Do not treat creating PRs, merging documentation, or producing local snapshot JARs
+| Stage | Required action | Status |
+| --- | --- | --- |
+| Agreement | Obtain and link the dev-list decision approving Apollo externalization. | Completed for this staged migration ([#7599](https://github.com/apache/shenyu/issues/7599)). |
+| Deprecation release | Ship this notice and migration guide in a core release while retaining all four in-tree modules. Record that released version publicly. | Core `2.7.2` (2026-11-06) is the deprecation release and retains the in-tree modules. |
+| Receiving parity | Build/test all four modules together in plugin-store, verify external SPI loading and unchanged sync/registry configuration. | Verified against core `2.7.2-SNAPSHOT` and the post-removal core `2.7.3-SNAPSHOT`; no published store release yet. |
+| Publication | Announce compatible core/store versions, publish external artifacts before cutover, and reserve one publisher per Maven group/artifact/version. | Not yet published. |
+| Later core release | After the deprecation release has shipped, merge the separate removal, update the release inventory, and announce the rollback window. | Removal merged to `master` (`49a11bc`); the first core release containing it, the release inventory update and the rollback-window announcement are still pending. |
+
+Do not treat creating PRs, merging documentation or code, or producing local snapshot JARs
 as completing the dev-list decision, a released deprecation cycle, or artifact publication.
 Keep the issue open until all stages and their release evidence are complete.
 
@@ -46,8 +52,10 @@ The receiving `shenyu-extension-apollo` reactor owns these artifacts together:
 - `shenyu-registry-apollo`
 - `shenyu-spring-boot-starter-sync-data-apollo`
 
-The preparation branch uses store `2.7.1-SNAPSHOT` against core `2.7.2-SNAPSHOT`.
-These are development coordinates, not an announced release compatibility matrix.
+The preparation branch uses store `2.7.1-SNAPSHOT` against core `2.7.2-SNAPSHOT`, and the
+CI Apollo job also verifies all four modules against the post-removal core
+`2.7.3-SNAPSHOT` (`49a11bc`) with `-Dshenyu.version` matching the installed core
+coordinates. These are development coordinates, not an announced release compatibility matrix.
 For deployment, select the published store release declared compatible with your core release.
 Use the core version for retained APIs and the store version for **all four** Apollo artifacts.
 Keep exactly one provider version on each runtime classpath; the in-tree and external
