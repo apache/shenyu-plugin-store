@@ -77,12 +77,14 @@ class LegacyPluginContractKitTest {
     @Test
     void badAssemblyFixtureIsDetectedAtRootBoundary() {
         AtomicInteger effects = new AtomicInteger();
-        try (var session = LegacyPluginContractKit.open("bad-assembly", TRANSFORM, List.of())) {
-            AssertionError error = assertThrows(AssertionError.class, () -> LegacyPluginContractKit.assertDeferred("bad-assembly", () -> {
-                effects.incrementAndGet();
-                return session.publisher();
-            }, effects::longValue));
+        try (var session = LegacyPluginContractKit.openWithAssemblyEffect("bad-assembly", TRANSFORM, List.of(),
+                () -> effects.incrementAndGet())) {
+            AssertionError error = assertThrows(AssertionError.class,
+                    () -> LegacyPluginContractKit.assertDeferred("bad-assembly", session::publisher, effects::longValue));
             assertTrue(error.getMessage().contains("bad-assembly/ROOT"));
+            assertEquals(1, effects.get());
+            session.verifyComplete(1);
+            assertEquals(1, effects.get());
         }
     }
 

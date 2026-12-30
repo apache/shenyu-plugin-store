@@ -69,10 +69,12 @@ session for independent HTTP response ownership; a committed response is not
 silently replayed. `verifyError` observes the escaped chain failure, before an
 outer HTTP error renderer. `verifyCancellation` cancels the actual root.
 
-`assertDeferred` checks **request effects at root assembly/subscription**. It
-does not forbid all side effects in a direct `plugin.execute()` call: the real
-handler defers invocation. Existing `before/after` hooks still bracket returned
-publisher construction, including overrides; they are not asynchronous
+`assertDeferred` checks **request effects at root assembly/subscription**. The
+session assembles its handler on the first `publisher()` call, so the baseline is
+captured before assembly and an effect caused by assembly is reported as a root
+failure. It does not forbid all side effects in a direct `plugin.execute()` call:
+the real handler defers invocation. Existing `before/after` hooks still bracket
+returned publisher construction, including overrides; they are not asynchronous
 completion callbacks. The controlled asynchronous fixture verifies this timing.
 
 A `ReleaseProbe` is optional and must be attached to the resource owner's
@@ -133,11 +135,15 @@ Pass a clean pinned core checkout containing its Maven wrapper:
 ```
 
 The script uses that wrapper for every Maven invocation. It builds the required
-pinned core modules and the kit, copies their JARs/POMs into a fixed local staging
-repository, then builds the parentless consumer with a **fresh isolated local
-repository**. A read-only cache repository supplies releases only; it cannot
-satisfy the staged ShenYu snapshots. After the four consumer tests, every resolved
-ShenYu JAR's SHA-256 must equal the staged source bytes.
+pinned core modules and the kit into Maven's configured local repository (passed
+explicitly as `-Dmaven.repo.local`), copies their JARs/POMs into a fixed local
+staging repository, then builds the parentless consumer with a **fresh isolated
+local repository**. Install metadata is read from the producer repository, not
+from `-DependencyCache`: that optional parameter is a separate releases-only cache
+repository, supplied read-only to the consumer, and the script fails if the
+consumer changes it. The cache cannot satisfy the staged ShenYu snapshots. After
+the four consumer tests, every resolved ShenYu JAR's SHA-256 must equal the staged
+source bytes.
 
 Results are written under `target/legacy-contract-proof/`: producer logs,
 external consumer log, staging repository and `proof.json` containing core

@@ -90,11 +90,18 @@ public final class LegacyPluginContractKit {
      */
     public static Session open(final String pluginName, final Profile profile, final List<ShenyuPlugin> plugins,
                                final Function<ServerWebExchange, Mono<Void>> terminal) {
-        return new Session(pluginName, profile, plugins, terminal);
+        return new Session(pluginName, profile, plugins, terminal, null);
+    }
+
+    static Session openWithAssemblyEffect(final String pluginName, final Profile profile,
+                                          final List<ShenyuPlugin> plugins, final Runnable assemblyEffect) {
+        return new Session(pluginName, profile, plugins, exchange -> Mono.empty(), assemblyEffect);
     }
 
     /**
      * Probe root assembly, without imposing purity on direct execute calls.
+     * The session assembles its handler lazily on the first {@code publisher()} call,
+     * so the baseline is captured before assembly.
      * @param pluginName diagnostic identity
      * @param rootFactory real handler root publisher factory
      * @param effects observable request-side effect count
@@ -174,16 +181,23 @@ public final class LegacyPluginContractKit {
 
         private final MockServerWebExchange exchange;
 
-        private final Mono<Void> root;
+        private final List<ShenyuPlugin> snapshot;
+
+        private final ShenyuConfig config;
+
+        private final Runnable assemblyEffect;
+
+        private Mono<Void> root;
 
         private Session(final String name, final Profile profile, final List<ShenyuPlugin> plugins,
-                        final Function<ServerWebExchange, Mono<Void>> terminal) {
+                        final Function<ServerWebExchange, Mono<Void>> terminal, final Runnable assemblyEffect) {
             label = Objects.requireNonNull(name) + "/" + Objects.requireNonNull(profile);
-            final List<ShenyuPlugin> snapshot = new ArrayList<>(List.copyOf(plugins));
+            snapshot = new ArrayList<>(List.copyOf(plugins));
+            this.assemblyEffect = assemblyEffect;
             Objects.requireNonNull(terminal);
             previousContext = SpringBeanUtils.getInstance().getApplicationContext();
             context = new GenericApplicationContext();
-            ShenyuConfig config = new ShenyuConfig();
+            config = new ShenyuConfig();
             config.getScheduler().setEnabled(false);
             context.registerBean(ShenyuConfig.class, () -> config);
             context.refresh();
@@ -204,7 +218,6 @@ public final class LegacyPluginContractKit {
             });
             exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/contract/request").build());
             GatewayFixtures.initExchange(exchange);
-            root = new ShenyuWebHandler(snapshot, null, config).handle(exchange);
         }
 
         /**
@@ -226,10 +239,16 @@ public final class LegacyPluginContractKit {
         }
 
         /**
-         * Access the original root, including repeated root subscriptions.
+         * Assemble the original root on first access; later calls return the same publisher.
          * @return real deferred handler publisher
          */
         public Mono<Void> publisher() {
+            if (Objects.isNull(root)) {
+                root = new ShenyuWebHandler(snapshot, null, config).handle(exchange);
+                if (Objects.nonNull(assemblyEffect)) {
+                    assemblyEffect.run();
+                }
+            }
             return root;
         }
 
@@ -247,7 +266,7 @@ public final class LegacyPluginContractKit {
          */
         public void verifyComplete(final int expectedDownstream) {
             try {
-                StepVerifier.create(root).expectComplete().verify(Duration.ofSeconds(5));
+                StepVerifier.create(publisher()).expectComplete().verify(Duration.ofSeconds(5));
             } catch (AssertionError error) {
                 throw new AssertionError(label + ": completion contract failed", error);
             }
@@ -261,7 +280,7 @@ public final class LegacyPluginContractKit {
          */
         public void verifyError(final Class<? extends Throwable> failure) {
             try {
-                StepVerifier.create(root).expectError(failure).verify(Duration.ofSeconds(5));
+                StepVerifier.create(publisher()).expectError(failure).verify(Duration.ofSeconds(5));
             } catch (AssertionError error) {
                 throw new AssertionError(label + ": error propagation contract failed", error);
             }
@@ -273,7 +292,7 @@ public final class LegacyPluginContractKit {
          */
         public void verifyCancellation(final Runnable afterSubscribed) {
             try {
-                StepVerifier.create(root).then(afterSubscribed).thenCancel().verify(Duration.ofSeconds(5));
+                StepVerifier.create(publisher()).then(afterSubscribed).thenCancel().verify(Duration.ofSeconds(5));
             } catch (AssertionError error) {
                 throw new AssertionError(label + ": cancellation contract failed", error);
             }
