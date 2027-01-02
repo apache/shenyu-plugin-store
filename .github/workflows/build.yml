@@ -31,8 +31,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     # Apollo is verified in verify-apollo against the deprecation-release and post-removal cores.
-    env:
-      APOLLO_PROJECT_EXCLUSIONS: '!:shenyu-extension-apollo,!:shenyu-admin-listener-apollo,!:shenyu-sync-data-apollo,!:shenyu-registry-apollo,!:shenyu-spring-boot-starter-sync-data-apollo'
     steps:
     - name: Check out source
       uses: actions/checkout@v7
@@ -79,9 +77,9 @@ jobs:
         "${CORE_API_DIR}/mvnw" -B -ntp -f "${CORE_API_DIR}/pom.xml" -pl shenyu-spring-boot-starter/shenyu-spring-boot-starter-plugin/shenyu-spring-boot-starter-plugin-jwt -am install -DskipTests -Dmaven.javadoc.skip=true -Drat.skip=true -Djacoco.skip=true -DskipRemoteResources=true
         bash script/plugin-store/prepare-core-artifacts.sh "${CORE_API_DIR}"
     - name: Build, test, check style, and verify licenses
-      run: mvn -B -ntp -pl "$APOLLO_PROJECT_EXCLUSIONS" clean verify -Dapi.version=1.44 -Dskip-etcd-extension
+      run: mvn -B -ntp clean verify -Dapi.version=1.44 -Dskip-etcd-extension -Dskip-apollo-extension
     - name: Compile preserved original test and example assets
-      run: mvn -B -ntp -Pintegration-tests,e2e,examples -pl "$APOLLO_PROJECT_EXCLUSIONS" test-compile -DskipTests -Dapi.version=1.44 -Dskip-etcd-extension
+      run: mvn -B -ntp -Pintegration-tests,e2e,examples test-compile -DskipTests -Dapi.version=1.44 -Dskip-etcd-extension -Dskip-apollo-extension
     - name: Verify store-owned SQL installation
       run: |
         for plugin in motan sofa tars hystrix logging-aliyun-sls logging-clickhouse casdoor logging-tencent-cls logging-huawei-lts logging-pulsar logging-rabbitmq; do

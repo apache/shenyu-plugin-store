@@ -61,6 +61,15 @@ Use the core version for retained APIs and the store version for **all four** Ap
 Keep exactly one provider version on each runtime classpath; the in-tree and external
 implementations retain identical packages and must not coexist.
 
+The general Store build includes the `shenyu-extension-apollo` modules by default; pass
+`-Dskip-apollo-extension` (the `apollo-extension` profile in `shenyu-extension/pom.xml`)
+to build the baseline reactor without Apollo, as the general CI `verify` job does. Its
+pinned core API does not carry the `loadRepository` factory method used by
+`RegistrySpiTest`, so the dedicated `verify-apollo` CI job builds and tests all four
+modules against both the deprecation-release core (`2.7.2-SNAPSHOT`) and the post-removal
+core (`2.7.3-SNAPSHOT`). Keep both dedicated Apollo builds enabled when changing the
+baseline build selection.
+
 Admin needs:
 
 ```xml
