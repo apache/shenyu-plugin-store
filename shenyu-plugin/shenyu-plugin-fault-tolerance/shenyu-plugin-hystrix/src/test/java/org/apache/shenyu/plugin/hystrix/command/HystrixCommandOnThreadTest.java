@@ -30,13 +30,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
+import reactor.core.publisher.Sinks;
 import reactor.test.StepVerifier;
+import rx.RxReactiveStreams;
 
 import java.net.InetSocketAddress;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * The Test Case For HystrixCommandOnThread.
@@ -45,11 +48,15 @@ public final class HystrixCommandOnThreadTest {
 
     private HystrixCommandOnThread hystrixCommandOnThread;
 
+    private ShenyuPluginChain chain;
+
+    private MockServerWebExchange exchange;
+
     @BeforeEach
     public void setUp() {
         HystrixHandle hystrixHandle = new HystrixHandle();
         hystrixHandle.setGroupKey("groupKey");
-        hystrixHandle.setCommandKey("commandKey");
+        hystrixHandle.setCommandKey("threadCommandKey");
         hystrixHandle.setHystrixThreadPoolConfig(new HystrixThreadPoolConfig());
         HystrixCommandProperties.Setter propertiesSetter =
                 HystrixCommandProperties.Setter()
@@ -71,11 +78,21 @@ public final class HystrixCommandOnThreadTest {
                 .andCommandKey(HystrixCommandKey.Factory.asKey(hystrixHandle.getCommandKey()))
                 .andCommandPropertiesDefaults(propertiesSetter)
                 .andThreadPoolPropertiesDefaults(threadPoolPropertiesSetter);
-        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("http://localhost:8080/http")
+        exchange = MockServerWebExchange.from(MockServerHttpRequest.get("http://localhost:8080/http")
                 .remoteAddress(new InetSocketAddress(8092))
                 .header("MetaDataCache", "Hello")
                 .build());
-        hystrixCommandOnThread = new HystrixCommandOnThread(setter, exchange, mock(ShenyuPluginChain.class), FallbackHandler.PREFIX + "/test");
+        chain = mock(ShenyuPluginChain.class);
+        hystrixCommandOnThread = new HystrixCommandOnThread(setter, exchange, chain, FallbackHandler.PREFIX + "/test");
+    }
+
+    @Test
+    public void testFetchObservableAllowsCallerToCompleteChain() {
+        Sinks.Empty<Void> response = Sinks.empty();
+        when(chain.execute(exchange)).thenReturn(response.asMono());
+        StepVerifier.create(RxReactiveStreams.toPublisher(hystrixCommandOnThread.fetchObservable()))
+                .then(response::tryEmitEmpty)
+                .verifyComplete();
     }
 
     @Test
