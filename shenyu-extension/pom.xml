@@ -41,5 +41,16 @@
                 <module>shenyu-extension-etcd</module>
             </modules>
         </profile>
+        <profile>
+            <id>apollo-extension</id>
+            <activation>
+                <property>
+                    <name>!skip-apollo-extension</name>
+                </property>
+            </activation>
+            <modules>
+                <module>shenyu-extension-apollo</module>
+            </modules>
+        </profile>
     </profiles>
 </project>
